@@ -447,12 +447,33 @@
       if (current === 1) startCoverAnimation();
     });
 
-    function stopAllVideos() {
+    /* leavingIdx：正在淡出的那一頁。它的影片先暫停但保留最後一格，
+       等淡出動畫（350ms）結束後才歸零，避免使用者看到「彈回開頭」。 */
+    function stopAllVideos(leavingIdx) {
       var vs = document.querySelectorAll('.slide video');
       for (var k = 0; k < vs.length; k++) {
-        vs[k].pause();
-        vs[k].currentTime = 0;
-        vs[k].classList.remove('playing');
+        (function (v) {
+          var slide = v.parentNode;
+          var idx = slideEls.indexOf(slide);
+
+          if (idx === leavingIdx) {
+            v.pause();
+            v.dataset.holdFrame = '1';
+            setTimeout(function () {
+              /* 期間若使用者又翻回這一頁，就不要歸零 */
+              if (v.dataset.holdFrame !== '1') return;
+              v.currentTime = 0;
+              v.classList.remove('playing');
+              v.dataset.holdFrame = '0';
+            }, 430);
+            return;
+          }
+
+          v.pause();
+          v.currentTime = 0;
+          v.classList.remove('playing');
+          v.dataset.holdFrame = '0';
+        })(vs[k]);
       }
       videoTip.classList.remove('show');
     }
@@ -460,6 +481,7 @@
     function playVideoIn(idx) {
       var v = slideEls[idx] ? slideEls[idx].querySelector('video') : null;
       if (!v) return;
+      v.dataset.holdFrame = '0';
       v.currentTime = 0;
       v.classList.add('playing');
       var p = v.play();
@@ -472,7 +494,7 @@
 
     function show(i) {
       if (i < 1 || i > TOTAL) return;
-      stopAllVideos();
+      stopAllVideos(current - 1);
 
       for (var k = 0; k < slideEls.length; k++) {
         slideEls[k].classList.remove('active');
