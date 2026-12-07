@@ -499,6 +499,13 @@
         if (blurReset) blurReset.classList.remove('fade');
         if (coverLoaded) startCoverAnimation();
       }
+
+      /* 第 4、6、8 頁：進入即自動播放動畫影片 */
+      if (VIDEO_SLIDES[i]) {
+        setTimeout(function () {
+          if (current === i) playVideoIn(i - 1);
+        }, 120);
+      }
     }
 
     function next() { show(current + 1); }
