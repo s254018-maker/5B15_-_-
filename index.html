@@ -156,10 +156,34 @@
       backdrop-filter: blur(4px);
     }
     .video-tip.show { opacity: 1; }
+
+    /* 手機豎屏提示 */
+    .rotate-tip {
+      position: fixed; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 30;
+      background: rgba(0,0,0,0.8);
+      color: #f5f1e8;
+      padding: 16px 24px;
+      border-radius: 14px;
+      font-size: 15px;
+      line-height: 1.7;
+      text-align: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s;
+      backdrop-filter: blur(8px);
+      display: none;
+    }
+    @media (orientation: portrait) and (max-width: 900px) {
+      .rotate-tip { display: block; }
+    }
+    .rotate-tip.show { opacity: 1; }
   </style>
 </head>
 <body>
   <div id="app"></div>
+  <div class="rotate-tip" id="rotateTip">↻ 建議把手機橫過來<br><span style="font-size:13px;opacity:.7">橫屏觀看畫面更大更清楚</span></div>
   <div class="hint" id="hint">← → 鍵或左右滑動翻頁</div>
   <div class="video-tip" id="videoTip">▶ 動畫播放中</div>
   <button class="btn prev" id="prevBtn" aria-label="上一頁">‹</button>
@@ -413,6 +437,21 @@
 
     setTimeout(function () { hint.classList.add('show'); }, 200);
     setTimeout(function () { hint.classList.remove('show'); }, 4200);
+
+    var rotateTip = document.getElementById('rotateTip');
+    function checkOrientation() {
+      var isPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 900;
+      if (isPortrait) {
+        rotateTip.classList.add('show');
+        clearTimeout(rotateTip._t);
+        rotateTip._t = setTimeout(function () { rotateTip.classList.remove('show'); }, 4500);
+      } else {
+        rotateTip.classList.remove('show');
+      }
+    }
+    window.addEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', function(){ setTimeout(checkOrientation, 300); });
+    checkOrientation();
   </script>
 </body>
 </html>
