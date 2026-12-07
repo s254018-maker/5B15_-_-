@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>江西國防歷史及城市發展內地考察 · 5B15 劉裕熙</title>
   <style>
     :root {
@@ -47,7 +48,7 @@
     }
     .slide > video.playing { opacity: 1; }
 
-    /* ===== 封面分层揭示 ===== */
+    /* ===== 封面：模糊占位 + 六層揭示 ===== */
     .cover-stage {
       position: relative;
       width: min(100vw, calc(100vh * 16 / 9));
@@ -55,12 +56,29 @@
       background: radial-gradient(ellipse 130% 90% at 50% 78%, #3d2519 0%, #2a1a12 42%, #17120e 100%);
       overflow: hidden;
     }
+    /* 低清模糊底圖：圖片下載期間先給個畫面感 */
+    .cover-blur {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+      filter: blur(14px) saturate(1.1);
+      transform: scale(1.08);
+      opacity: 0;
+      transition: opacity 0.9s ease;
+      z-index: 0;
+    }
+    .cover-stage.cover-ready .cover-blur { opacity: 1; }
+    .cover-stage.cover-ready .cover-blur.fade { opacity: 0; }
+
     .cover-layer {
       position: absolute;
       top: 0; left: 0;
       width: 100%; height: 100%;
       object-fit: fill;
       opacity: 0;
+      z-index: 2;
+      transform: translateY(18px) scale(1.02);
       will-change: opacity, transform;
     }
     .cover-layer.is-title {
@@ -68,15 +86,23 @@
       left: 35.937%;
       width: 28.125%;
       height: 29.442%;
+      z-index: 3;
     }
-    .slide.active .cover-layer {
-      animation: layerReveal 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-      animation-delay: var(--d, 0ms);
+
+    /* 載入指示 */
+    .cover-loading {
+      position: absolute;
+      left: 50%; bottom: 18%;
+      transform: translateX(-50%);
+      z-index: 4;
+      color: rgba(245,241,232,0.55);
+      font-size: 13px;
+      letter-spacing: 0.16em;
+      opacity: 1;
+      transition: opacity 0.4s;
+      pointer-events: none;
     }
-    @keyframes layerReveal {
-      from { opacity: 0; transform: translateY(16px) scale(1.015); }
-      to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
+    .cover-stage.cover-ready .cover-loading { opacity: 0; }
 
     /* ===== UI ===== */
     .ui {
@@ -146,14 +172,13 @@
   <script>
     var TOTAL = 13;
 
-    /* 第 4、6、8 頁：嵌入影片 */
     var VIDEO_SLIDES = {
       4: 'videos/slide-04.mp4',
       6: 'videos/slide-06.mp4',
       8: 'videos/slide-08.mp4'
     };
 
-    /* 第 1 頁：分層揭示，延遲與 PPT 動畫一致 (0/300/600/900/1200/1500ms) */
+    /* 第 1 頁：六層揭示，時序與 PPT 動畫一致 */
     var COVER_LAYERS = [
       { src: 'cover/layer1-road.webp',     delay: 0    },
       { src: 'cover/layer2-pavilion.webp', delay: 300  },
@@ -163,6 +188,9 @@
       { src: 'cover/layer6-title.webp',    delay: 1500, title: true }
     ];
 
+    /* 96×54 模糊縮圖，僅 536 bytes，用於圖片下載期間的佔位 */
+    var BLUR_DATA = 'data:image/webp;base64,UklGRhACAABXRUJQVlA4IAQCAABQEQCdASpgADYAPr1On0qnJCKhs/d6qOAXiUAYoXyCqyaWwSwuBb72xlIEbILUkuvIOBkLzqhErHU7F0fnJaVvFLpRQv5zinr+v6W5fkdY3xCsxInbXR0d6JNpS7l2Cmdz8KA7+n7jdcriSwAr3tueFzVbCu/E9DHqscNvJ9wPrXvPjL7+NM2/cQOBQZQDdGF9MgAA9vdquK1QbLA+LpvHfI2FJhPCzMffDl6x1UAqzlv1XXZMcSPvKXaESWmCFYjBsr6GMHBKEZ/W9riaBtQjzGmne43hOcIOt9pSxujCpGtBKkDFZmf8zEsIC/gziiDlppsZSlI836FYVY/UjL/AyxRkk1ALYExeKLMfulkF4c71cmTuhaVW7LNHG6oIdESgv4AyViMz3GBmSrEuvA9U4aVFdJL6/tLik1MTuM44BzbzaM2k5kJvIdhNQQvh4dDS7eGb9x8zjxG2bfkLN4xvxNehFJO1WcJZydBnQ3OXYutEPYsJ69bMEaQOZZgtnGYQS1yyXF9StY4D41ryVrcN02P7xJRfMXCCs7SGTWJB27waMxpExl+IrO/iEyj2QEI9M50JgecmsB1prdVl3Z02AE90bF8yW5k+mh+t6v9cuypMi3uJVmMP2v59NLuSfuEm+atGl/+O6aFxFL2zz9efGwsZdQqZWMGFpnZqrcCy0uRoAAA=';
+
     var app = document.getElementById('app');
     var hint = document.getElementById('hint');
     var videoTip = document.getElementById('videoTip');
@@ -171,6 +199,8 @@
     var nextBtn = document.getElementById('nextBtn');
 
     var slideEls = [];
+    var coverStage = null;
+    var coverLoaded = false;   // 六層是否已全部下載完成
 
     for (var i = 1; i <= TOTAL; i++) {
       var n = (i < 10 ? '0' : '') + i;
@@ -181,6 +211,13 @@
       if (i === 1) {
         var stage = document.createElement('div');
         stage.className = 'cover-stage';
+
+        var blur = document.createElement('img');
+        blur.className = 'cover-blur';
+        blur.src = BLUR_DATA;
+        blur.alt = '';
+        stage.appendChild(blur);
+
         COVER_LAYERS.forEach(function (L) {
           var img = document.createElement('img');
           img.className = 'cover-layer' + (L.title ? ' is-title' : '');
@@ -188,10 +225,18 @@
           img.alt = '';
           img.style.setProperty('--d', L.delay + 'ms');
           img.loading = 'eager';
+          img.decoding = 'async';
           img.draggable = false;
           stage.appendChild(img);
         });
+
+        var loading = document.createElement('div');
+        loading.className = 'cover-loading';
+        loading.textContent = '載入中';
+        stage.appendChild(loading);
+
         div.appendChild(stage);
+        coverStage = stage;
       } else {
         var html = '<img src="slides/slide-' + n + '.png" alt="第 ' + i + ' 頁" loading="' + (i <= 4 ? 'eager' : 'lazy') + '">';
         if (VIDEO_SLIDES[i]) {
@@ -206,6 +251,76 @@
 
     var current = 1;
     var tipTimer = null;
+
+    /* 等六層全部下載完成，才啟動揭示動畫 */
+    function preloadCover(done) {
+      var imgs = coverStage.querySelectorAll('.cover-layer');
+      var total = imgs.length;
+      var start = Date.now();
+      var fired = false;
+
+      function finish() {
+        if (fired) return;
+        fired = true;
+        done();
+      }
+
+      function allLoaded() {
+        var loaded = 0;
+        for (var k = 0; k < total; k++) {
+          if (imgs[k].complete && imgs[k].naturalWidth > 0) loaded++;
+        }
+        return loaded >= total;
+      }
+
+      /* 已全部就緒就直接播 */
+      if (allLoaded()) { finish(); return; }
+
+      /* 否則每 100ms 檢查一次，最多等 6 秒 */
+      var timer = setInterval(function () {
+        if (allLoaded() || Date.now() - start > 6000) {
+          clearInterval(timer);
+          finish();
+        }
+      }, 100);
+    }
+
+    function startCoverAnimation() {
+      if (!coverStage) return;
+      var layers = coverStage.querySelectorAll('.cover-layer');
+      var i;
+
+      /* 先回到起點（無過渡），確保每次進入都從頭播放 */
+      for (i = 0; i < layers.length; i++) {
+        layers[i].style.transition = 'none';
+        layers[i].style.opacity = '0';
+        layers[i].style.transform = 'translateY(18px) scale(1.02)';
+      }
+      void coverStage.offsetWidth;
+
+      /* 逐層淡入，延遲與 PPT 時序一致 */
+      for (i = 0; i < layers.length; i++) {
+        (function (el, delay) {
+          var ease = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
+          el.style.transition = 'opacity 1000ms ' + ease + ' ' + delay + 'ms, transform 1000ms ' + ease + ' ' + delay + 'ms';
+          requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+              el.style.opacity = '1';
+              el.style.transform = 'translateY(0) scale(1)';
+            });
+          });
+        })(layers[i], COVER_LAYERS[i] ? COVER_LAYERS[i].delay : 0);
+      }
+
+      coverStage.classList.add('cover-ready');
+      var blur = coverStage.querySelector('.cover-blur');
+      if (blur) setTimeout(function () { blur.classList.add('fade'); }, 1500);
+    }
+
+    preloadCover(function () {
+      coverLoaded = true;
+      if (current === 1) startCoverAnimation();
+    });
 
     function stopAllVideos() {
       var vs = document.querySelectorAll('.slide video');
@@ -237,8 +352,9 @@
       for (var k = 0; k < slideEls.length; k++) {
         slideEls[k].classList.remove('active');
       }
-      /* 強制 reflow，讓封面/影片動畫每次進入都重播 */
-      void app.offsetWidth;
+
+      void app.offsetWidth;   /* 強制 reflow，讓切頁過渡重新計算 */
+
       slideEls[i - 1].classList.add('active');
 
       current = i;
@@ -248,6 +364,12 @@
 
       if (window.history.replaceState) {
         window.history.replaceState(null, '', '?page=' + current);
+      }
+
+      if (i === 1) {
+        var blurReset = coverStage ? coverStage.querySelector('.cover-blur') : null;
+        if (blurReset) blurReset.classList.remove('fade');
+        if (coverLoaded) startCoverAnimation();
       }
 
       if (VIDEO_SLIDES[current]) {
