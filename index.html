@@ -6,7 +6,7 @@
   <title>江西國防歷史及城市發展內地考察 · 5B15 劉裕熙</title>
   <style>
     :root {
-      --bg: #1a1a1a;
+      --bg: #17130f;
       --panel: rgba(0,0,0,0.65);
       --accent: #C9A227;
       --text: #f5f1e8;
@@ -32,20 +32,53 @@
       box-shadow: 0 20px 60px rgba(0,0,0,0.45);
     }
     .slide.active { opacity: 1; pointer-events: auto; }
-    .slide img, .slide video {
+    .slide > img, .slide > video {
       display: block;
       max-width: 100vw; max-height: 100vh;
       width: auto; height: auto;
       object-fit: contain;
     }
-    .slide video {
+    .slide > video {
       position: absolute;
       top: 0; left: 0;
       width: 100%; height: 100%;
       opacity: 0;
       transition: opacity 0.5s ease;
     }
-    .slide video.playing { opacity: 1; }
+    .slide > video.playing { opacity: 1; }
+
+    /* ===== 封面分层揭示 ===== */
+    .cover-stage {
+      position: relative;
+      width: min(100vw, calc(100vh * 16 / 9));
+      height: min(100vh, calc(100vw * 9 / 16));
+      background: radial-gradient(ellipse 130% 90% at 50% 78%, #3d2519 0%, #2a1a12 42%, #17120e 100%);
+      overflow: hidden;
+    }
+    .cover-layer {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: fill;
+      opacity: 0;
+      will-change: opacity, transform;
+    }
+    .cover-layer.is-title {
+      top: 35.279%;
+      left: 35.937%;
+      width: 28.125%;
+      height: 29.442%;
+    }
+    .slide.active .cover-layer {
+      animation: layerReveal 0.9s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+      animation-delay: var(--d, 0ms);
+    }
+    @keyframes layerReveal {
+      from { opacity: 0; transform: translateY(16px) scale(1.015); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    /* ===== UI ===== */
     .ui {
       position: fixed; z-index: 10;
       left: 0; right: 0; bottom: 0;
@@ -111,53 +144,85 @@
   </div>
 
   <script>
-    const TOTAL = 13;
-    const VIDEO_SLIDES = { 4: 'videos/slide-04.mp4', 6: 'videos/slide-06.mp4', 8: 'videos/slide-08.mp4' };
+    var TOTAL = 13;
 
-    const app = document.getElementById('app');
-    const hint = document.getElementById('hint');
-    const videoTip = document.getElementById('videoTip');
-    const curEl = document.getElementById('cur');
-    const prevBtn = document.getElementById('prevBtn');
-    const nextBtn = document.getElementById('nextBtn');
+    /* 第 4、6、8 頁：嵌入影片 */
+    var VIDEO_SLIDES = {
+      4: 'videos/slide-04.mp4',
+      6: 'videos/slide-06.mp4',
+      8: 'videos/slide-08.mp4'
+    };
 
-    const slideEls = [];
+    /* 第 1 頁：分層揭示，延遲與 PPT 動畫一致 (0/300/600/900/1200/1500ms) */
+    var COVER_LAYERS = [
+      { src: 'cover/layer1-road.webp',     delay: 0    },
+      { src: 'cover/layer2-pavilion.webp', delay: 300  },
+      { src: 'cover/layer3-river.webp',    delay: 600  },
+      { src: 'cover/layer4-skyline.webp',  delay: 900  },
+      { src: 'cover/layer5-sky.webp',      delay: 1200 },
+      { src: 'cover/layer6-title.webp',    delay: 1500, title: true }
+    ];
 
-    for (let i = 1; i <= TOTAL; i++) {
-      const n = i.toString().padStart(2, '0');
-      const div = document.createElement('div');
-      div.className = 'slide' + (i === 1 ? ' active' : '');
+    var app = document.getElementById('app');
+    var hint = document.getElementById('hint');
+    var videoTip = document.getElementById('videoTip');
+    var curEl = document.getElementById('cur');
+    var prevBtn = document.getElementById('prevBtn');
+    var nextBtn = document.getElementById('nextBtn');
+
+    var slideEls = [];
+
+    for (var i = 1; i <= TOTAL; i++) {
+      var n = (i < 10 ? '0' : '') + i;
+      var div = document.createElement('div');
+      div.className = 'slide';
       div.dataset.page = i;
 
-      let html = '<img src="slides/slide-' + n + '.png" alt="第 ' + i + ' 頁" loading="' + (i <= 3 ? 'eager' : 'lazy') + '">';
-
-      if (VIDEO_SLIDES[i]) {
-        html += '<video src="' + VIDEO_SLIDES[i] + '" muted playsinline preload="auto" poster="slides/slide-' + n + '.png"></video>';
+      if (i === 1) {
+        var stage = document.createElement('div');
+        stage.className = 'cover-stage';
+        COVER_LAYERS.forEach(function (L) {
+          var img = document.createElement('img');
+          img.className = 'cover-layer' + (L.title ? ' is-title' : '');
+          img.src = L.src;
+          img.alt = '';
+          img.style.setProperty('--d', L.delay + 'ms');
+          img.loading = 'eager';
+          img.draggable = false;
+          stage.appendChild(img);
+        });
+        div.appendChild(stage);
+      } else {
+        var html = '<img src="slides/slide-' + n + '.png" alt="第 ' + i + ' 頁" loading="' + (i <= 4 ? 'eager' : 'lazy') + '">';
+        if (VIDEO_SLIDES[i]) {
+          html += '<video src="' + VIDEO_SLIDES[i] + '" muted playsinline preload="auto" poster="slides/slide-' + n + '.png"></video>';
+        }
+        div.innerHTML = html;
       }
 
-      div.innerHTML = html;
       app.appendChild(div);
       slideEls.push(div);
     }
 
-    let current = 1;
-    let tipTimer = null;
+    var current = 1;
+    var tipTimer = null;
 
     function stopAllVideos() {
-      document.querySelectorAll('.slide video').forEach(function (v) {
-        v.pause();
-        v.currentTime = 0;
-        v.classList.remove('playing');
-      });
+      var vs = document.querySelectorAll('.slide video');
+      for (var k = 0; k < vs.length; k++) {
+        vs[k].pause();
+        vs[k].currentTime = 0;
+        vs[k].classList.remove('playing');
+      }
       videoTip.classList.remove('show');
     }
 
     function playVideoIn(idx) {
-      const v = slideEls[idx] ? slideEls[idx].querySelector('video') : null;
+      var v = slideEls[idx] ? slideEls[idx].querySelector('video') : null;
       if (!v) return;
       v.currentTime = 0;
       v.classList.add('playing');
-      const p = v.play();
+      var p = v.play();
       if (p && p.catch) p.catch(function () {});
       videoTip.classList.add('show');
       clearTimeout(tipTimer);
@@ -168,16 +233,23 @@
     function show(i) {
       if (i < 1 || i > TOTAL) return;
       stopAllVideos();
-      slideEls.forEach(function (el, idx) {
-        el.classList.toggle('active', idx + 1 === i);
-      });
+
+      for (var k = 0; k < slideEls.length; k++) {
+        slideEls[k].classList.remove('active');
+      }
+      /* 強制 reflow，讓封面/影片動畫每次進入都重播 */
+      void app.offsetWidth;
+      slideEls[i - 1].classList.add('active');
+
       current = i;
       curEl.textContent = current;
       prevBtn.disabled = current === 1;
       nextBtn.disabled = current === TOTAL;
+
       if (window.history.replaceState) {
         window.history.replaceState(null, '', '?page=' + current);
       }
+
       if (VIDEO_SLIDES[current]) {
         setTimeout(function () { playVideoIn(current - 1); }, 380);
       }
@@ -201,19 +273,19 @@
       }
     });
 
-    let sx = 0, sy = 0;
+    var sx = 0, sy = 0;
     document.addEventListener('touchstart', function (e) {
       sx = e.touches[0].clientX; sy = e.touches[0].clientY;
     }, { passive: true });
     document.addEventListener('touchend', function (e) {
-      const dx = e.changedTouches[0].clientX - sx;
-      const dy = e.changedTouches[0].clientY - sy;
+      var dx = e.changedTouches[0].clientX - sx;
+      var dy = e.changedTouches[0].clientY - sy;
       if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 40) {
         if (dx < 0) next(); else prev();
       }
     }, { passive: true });
 
-    const q = new URLSearchParams(location.search).get('page');
+    var q = new URLSearchParams(location.search).get('page');
     if (q) show(Math.max(1, Math.min(TOTAL, parseInt(q, 10) || 1)));
     else show(1);
 
