@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <title>江西國防歷史及城市發展內地考察 · 5B15 劉裕熙</title>
   <style>
     :root {
       --bg: #17130f;
       --panel: rgba(0,0,0,0.65);
-      --accent: #C9A227;
       --text: #f5f1e8;
     }
     * { box-sizing: border-box; }
@@ -18,7 +16,7 @@
       height: 100%; width: 100%;
       background: var(--bg);
       overflow: hidden;
-      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      font-family: "PingFang TC", "PingFang SC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
       touch-action: pan-y;
     }
     #app {
@@ -48,15 +46,15 @@
     }
     .slide > video.playing { opacity: 1; }
 
-    /* ===== 封面：模糊占位 + 六層揭示 ===== */
+    /* ===== 封面舞台 ===== */
     .cover-stage {
       position: relative;
       width: min(100vw, calc(100vh * 16 / 9));
       height: min(100vh, calc(100vw * 9 / 16));
       background: radial-gradient(ellipse 130% 90% at 50% 78%, #3d2519 0%, #2a1a12 42%, #17120e 100%);
       overflow: hidden;
+      font-size: 10px; /* 由 JS 依實際寬度覆寫，作為 em 基準 */
     }
-    /* 低清模糊底圖：圖片下載期間先給個畫面感 */
     .cover-blur {
       position: absolute;
       top: 0; left: 0;
@@ -71,15 +69,18 @@
     .cover-stage.cover-ready .cover-blur { opacity: 1; }
     .cover-stage.cover-ready .cover-blur.fade { opacity: 0; }
 
+    /* 所有會動的元素 */
+    .cover-anim {
+      opacity: 0;
+      transform: translateY(16px);
+      will-change: opacity, transform;
+    }
     .cover-layer {
       position: absolute;
       top: 0; left: 0;
       width: 100%; height: 100%;
       object-fit: fill;
-      opacity: 0;
       z-index: 2;
-      transform: translateY(18px) scale(1.02);
-      will-change: opacity, transform;
     }
     .cover-layer.is-title {
       top: 35.279%;
@@ -89,13 +90,78 @@
       z-index: 3;
     }
 
+    /* 文字元素（座標換算自 PPT 的 EMU，12192000 × 6858000） */
+    .cover-text {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+      line-height: 1.14;
+      z-index: 5;
+    }
+    /* 標題：居中、25.5pt、深棕、宋體 */
+    .cover-title {
+      left: 10.859%;
+      top: 13.333%;
+      width: 78.281%;
+      height: 6.945%;
+      justify-content: center;
+      font-family: "Songti TC", "Songti SC", "STSong", "Noto Serif TC", "SimSun", serif;
+      font-size: 2.6563em;
+      font-weight: 700;
+      color: #3A1E16;
+      letter-spacing: 0.02em;
+      z-index: 4;
+    }
+    /* 左下資訊底板 */
+    .cover-plate {
+      position: absolute;
+      left: 3.359%;
+      top: 84.167%;
+      width: 24.610%;
+      height: 12.084%;
+      background: #20342F;
+      z-index: 5;
+    }
+    /* 底板左側暖橙豎線 */
+    .cover-bar {
+      position: absolute;
+      left: 3.437%;
+      top: 84.167%;
+      width: 0.3125%;
+      height: 12.084%;
+      background: #C88767;
+      z-index: 6;
+    }
+    /* 學校名：15pt 粗體米白 */
+    .cover-school {
+      left: 4.765%;
+      top: 86.110%;
+      width: 22.660%;
+      height: 4.028%;
+      font-size: 1.5625em;
+      font-weight: 700;
+      color: #FCF4E3;
+      z-index: 7;
+    }
+    /* 姓名 + 班別學號：13.5pt 米白 */
+    .cover-name {
+      left: 4.765%;
+      top: 90.690%;
+      width: 22.660%;
+      height: 3.610%;
+      font-size: 1.4063em;
+      color: #FCF4E3;
+      z-index: 8;
+    }
+
     /* 載入指示 */
     .cover-loading {
       position: absolute;
-      left: 50%; bottom: 18%;
+      left: 50%; bottom: 16%;
       transform: translateX(-50%);
-      z-index: 4;
-      color: rgba(245,241,232,0.55);
+      z-index: 9;
+      color: rgba(245,241,232,0.5);
       font-size: 13px;
       letter-spacing: 0.16em;
       opacity: 1;
@@ -156,7 +222,6 @@
       backdrop-filter: blur(4px);
     }
     .video-tip.show { opacity: 1; }
-
     /* 手機豎屏提示 */
     .rotate-tip {
       position: fixed; top: 50%; left: 50%;
@@ -202,17 +267,17 @@
       8: 'videos/slide-08.mp4'
     };
 
-    /* 第 1 頁：六層揭示，時序與 PPT 動畫一致 */
-    var COVER_LAYERS = [
-      { src: 'cover/layer1-road.webp',     delay: 0    },
-      { src: 'cover/layer2-pavilion.webp', delay: 300  },
-      { src: 'cover/layer3-river.webp',    delay: 600  },
-      { src: 'cover/layer4-skyline.webp',  delay: 900  },
-      { src: 'cover/layer5-sky.webp',      delay: 1200 },
-      { src: 'cover/layer6-title.webp',    delay: 1500, title: true }
+    /* 六個圖片圖層，延遲與 PPT 動畫一致 */
+    var COVER_IMAGES = [
+      { src: 'cover/layer1-road.webp',     delay: 0,    title: false },
+      { src: 'cover/layer2-pavilion.webp', delay: 300,  title: false },
+      { src: 'cover/layer3-river.webp',    delay: 600,  title: false },
+      { src: 'cover/layer4-skyline.webp',  delay: 900,  title: false },
+      { src: 'cover/layer5-sky.webp',      delay: 1200, title: false },
+      { src: 'cover/layer6-title.webp',    delay: 1500, title: true  }
     ];
 
-    /* 96×54 模糊縮圖，僅 536 bytes，用於圖片下載期間的佔位 */
+    /* 96×54 模糊縮圖，圖片下載期間的佔位 */
     var BLUR_DATA = 'data:image/webp;base64,UklGRhACAABXRUJQVlA4IAQCAABQEQCdASpgADYAPr1On0qnJCKhs/d6qOAXiUAYoXyCqyaWwSwuBb72xlIEbILUkuvIOBkLzqhErHU7F0fnJaVvFLpRQv5zinr+v6W5fkdY3xCsxInbXR0d6JNpS7l2Cmdz8KA7+n7jdcriSwAr3tueFzVbCu/E9DHqscNvJ9wPrXvPjL7+NM2/cQOBQZQDdGF9MgAA9vdquK1QbLA+LpvHfI2FJhPCzMffDl6x1UAqzlv1XXZMcSPvKXaESWmCFYjBsr6GMHBKEZ/W9riaBtQjzGmne43hOcIOt9pSxujCpGtBKkDFZmf8zEsIC/gziiDlppsZSlI836FYVY/UjL/AyxRkk1ALYExeKLMfulkF4c71cmTuhaVW7LNHG6oIdESgv4AyViMz3GBmSrEuvA9U4aVFdJL6/tLik1MTuM44BzbzaM2k5kJvIdhNQQvh4dDS7eGb9x8zjxG2bfkLN4xvxNehFJO1WcJZydBnQ3OXYutEPYsJ69bMEaQOZZgtnGYQS1yyXF9StY4D41ryVrcN02P7xJRfMXCCs7SGTWJB27waMxpExl+IrO/iEyj2QEI9M50JgecmsB1prdVl3Z02AE90bF8yW5k+mh+t6v9cuypMi3uJVmMP2v59NLuSfuEm+atGl/+O6aFxFL2zz9efGwsZdQqZWMGFpnZqrcCy0uRoAAA=';
 
     var app = document.getElementById('app');
@@ -221,10 +286,13 @@
     var curEl = document.getElementById('cur');
     var prevBtn = document.getElementById('prevBtn');
     var nextBtn = document.getElementById('nextBtn');
+    var rotateTip = document.getElementById('rotateTip');
 
     var slideEls = [];
     var coverStage = null;
-    var coverLoaded = false;   // 六層是否已全部下載完成
+    var coverLoaded = false;
+    var current = 1;
+    var tipTimer = null;
 
     for (var i = 1; i <= TOTAL; i++) {
       var n = (i < 10 ? '0' : '') + i;
@@ -242,17 +310,46 @@
         blur.alt = '';
         stage.appendChild(blur);
 
-        COVER_LAYERS.forEach(function (L) {
+        /* 圖片圖層 */
+        COVER_IMAGES.forEach(function (L) {
           var img = document.createElement('img');
-          img.className = 'cover-layer' + (L.title ? ' is-title' : '');
+          img.className = 'cover-anim cover-layer' + (L.title ? ' is-title' : '');
           img.src = L.src;
           img.alt = '';
-          img.style.setProperty('--d', L.delay + 'ms');
+          img.dataset.delay = L.delay;
           img.loading = 'eager';
-          img.decoding = 'async';
           img.draggable = false;
           stage.appendChild(img);
         });
+
+        /* 文字元素：全部與書法題字同時（1500ms）入場 */
+        var title = document.createElement('div');
+        title.className = 'cover-anim cover-text cover-title';
+        title.dataset.delay = 1500;
+        title.textContent = '江西國防歷史及城市發展內地考察';
+        stage.appendChild(title);
+
+        var plate = document.createElement('div');
+        plate.className = 'cover-anim cover-plate';
+        plate.dataset.delay = 1500;
+        stage.appendChild(plate);
+
+        var bar = document.createElement('div');
+        bar.className = 'cover-anim cover-bar';
+        bar.dataset.delay = 1500;
+        stage.appendChild(bar);
+
+        var school = document.createElement('div');
+        school.className = 'cover-anim cover-text cover-school';
+        school.dataset.delay = 1500;
+        school.textContent = '樂善堂梁銶琚書院';
+        stage.appendChild(school);
+
+        var nameEl = document.createElement('div');
+        nameEl.className = 'cover-anim cover-text cover-name';
+        nameEl.dataset.delay = 1500;
+        nameEl.textContent = '劉裕熙　｜　5B15';
+        stage.appendChild(nameEl);
 
         var loading = document.createElement('div');
         loading.className = 'cover-loading';
@@ -273,10 +370,14 @@
       slideEls.push(div);
     }
 
-    var current = 1;
-    var tipTimer = null;
+    /* 依舞台寬度換算 em 基準，讓文字大小隨螢幕等比縮放 */
+    function updateCoverScale() {
+      if (!coverStage) return;
+      var w = coverStage.clientWidth;
+      if (w > 0) coverStage.style.fontSize = (w / 100) + 'px';
+    }
 
-    /* 等六層全部下載完成，才啟動揭示動畫 */
+    /* 等六個圖片圖層全部下載完成 */
     function preloadCover(done) {
       var imgs = coverStage.querySelectorAll('.cover-layer');
       var total = imgs.length;
@@ -297,10 +398,8 @@
         return loaded >= total;
       }
 
-      /* 已全部就緒就直接播 */
       if (allLoaded()) { finish(); return; }
 
-      /* 否則每 100ms 檢查一次，最多等 6 秒 */
       var timer = setInterval(function () {
         if (allLoaded() || Date.now() - start > 6000) {
           clearInterval(timer);
@@ -309,36 +408,38 @@
       }, 100);
     }
 
+    /* 逐層揭示：圖片與文字一起，依各自 delay 淡入 */
     function startCoverAnimation() {
       if (!coverStage) return;
-      var layers = coverStage.querySelectorAll('.cover-layer');
-      var i;
+      updateCoverScale();
 
-      /* 先回到起點（無過渡），確保每次進入都從頭播放 */
-      for (i = 0; i < layers.length; i++) {
-        layers[i].style.transition = 'none';
-        layers[i].style.opacity = '0';
-        layers[i].style.transform = 'translateY(18px) scale(1.02)';
+      var els = coverStage.querySelectorAll('.cover-anim');
+      var k;
+
+      for (k = 0; k < els.length; k++) {
+        els[k].style.transition = 'none';
+        els[k].style.opacity = '0';
+        els[k].style.transform = 'translateY(16px)';
       }
       void coverStage.offsetWidth;
 
-      /* 逐層淡入，延遲與 PPT 時序一致 */
-      for (i = 0; i < layers.length; i++) {
-        (function (el, delay) {
+      for (k = 0; k < els.length; k++) {
+        (function (el) {
+          var delay = parseInt(el.dataset.delay || '0', 10);
           var ease = 'cubic-bezier(0.22, 0.61, 0.36, 1)';
-          el.style.transition = 'opacity 1000ms ' + ease + ' ' + delay + 'ms, transform 1000ms ' + ease + ' ' + delay + 'ms';
+          el.style.transition = 'opacity 900ms ' + ease + ' ' + delay + 'ms, transform 900ms ' + ease + ' ' + delay + 'ms';
           requestAnimationFrame(function () {
             requestAnimationFrame(function () {
               el.style.opacity = '1';
-              el.style.transform = 'translateY(0) scale(1)';
+              el.style.transform = 'translateY(0)';
             });
           });
-        })(layers[i], COVER_LAYERS[i] ? COVER_LAYERS[i].delay : 0);
+        })(els[k]);
       }
 
       coverStage.classList.add('cover-ready');
       var blur = coverStage.querySelector('.cover-blur');
-      if (blur) setTimeout(function () { blur.classList.add('fade'); }, 1500);
+      if (blur) setTimeout(function () { blur.classList.add('fade'); }, 1600);
     }
 
     preloadCover(function () {
@@ -376,8 +477,7 @@
       for (var k = 0; k < slideEls.length; k++) {
         slideEls[k].classList.remove('active');
       }
-
-      void app.offsetWidth;   /* 強制 reflow，讓切頁過渡重新計算 */
+      void app.offsetWidth;
 
       slideEls[i - 1].classList.add('active');
 
@@ -385,6 +485,10 @@
       curEl.textContent = current;
       prevBtn.disabled = current === 1;
       nextBtn.disabled = current === TOTAL;
+
+      /* 封面本身已有標題與班別資訊，避免底部重複 */
+      var uiTitle = document.querySelector('.ui .title');
+      if (uiTitle) uiTitle.style.visibility = (i === 1) ? 'hidden' : 'visible';
 
       if (window.history.replaceState) {
         window.history.replaceState(null, '', '?page=' + current);
@@ -394,10 +498,6 @@
         var blurReset = coverStage ? coverStage.querySelector('.cover-blur') : null;
         if (blurReset) blurReset.classList.remove('fade');
         if (coverLoaded) startCoverAnimation();
-      }
-
-      if (VIDEO_SLIDES[current]) {
-        setTimeout(function () { playVideoIn(current - 1); }, 380);
       }
     }
 
@@ -431,15 +531,13 @@
       }
     }, { passive: true });
 
-    var q = new URLSearchParams(location.search).get('page');
-    if (q) show(Math.max(1, Math.min(TOTAL, parseInt(q, 10) || 1)));
-    else show(1);
+    window.addEventListener('resize', function () {
+      updateCoverScale();
+    });
 
-    setTimeout(function () { hint.classList.add('show'); }, 200);
-    setTimeout(function () { hint.classList.remove('show'); }, 4200);
-
-    var rotateTip = document.getElementById('rotateTip');
+    /* 手機豎屏提示 */
     function checkOrientation() {
+      if (!rotateTip) return;
       var isPortrait = window.innerHeight > window.innerWidth && window.innerWidth < 900;
       if (isPortrait) {
         rotateTip.classList.add('show');
@@ -450,8 +548,17 @@
       }
     }
     window.addEventListener('resize', checkOrientation);
-    window.addEventListener('orientationchange', function(){ setTimeout(checkOrientation, 300); });
+    window.addEventListener('orientationchange', function () { setTimeout(checkOrientation, 300); });
+
+    var q = new URLSearchParams(location.search).get('page');
+    if (q) show(Math.max(1, Math.min(TOTAL, parseInt(q, 10) || 1)));
+    else show(1);
+
+    updateCoverScale();
     checkOrientation();
+
+    setTimeout(function () { hint.classList.add('show'); }, 200);
+    setTimeout(function () { hint.classList.remove('show'); }, 4200);
   </script>
 </body>
 </html>
