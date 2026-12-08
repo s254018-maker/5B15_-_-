@@ -265,6 +265,9 @@
   <script>
     var TOTAL = 13;
 
+    /* 換頁時只需改這個版號，瀏覽器與 CDN 就會重新抓圖 */
+    var ASSET_V = '?v=20241209a';
+
     var VIDEO_SLIDES = {
       4: 'videos/slide-04.mp4',
       6: 'videos/slide-06.mp4',
@@ -363,9 +366,9 @@
         div.appendChild(stage);
         coverStage = stage;
       } else {
-        var html = '<img src="slides/slide-' + n + '.png" alt="第 ' + i + ' 頁" loading="' + (i <= 4 ? 'eager' : 'lazy') + '">';
+        var html = '<img src="slides/slide-' + n + '.png' + ASSET_V + '" alt="第 ' + i + ' 頁" loading="' + (i <= 4 ? 'eager' : 'lazy') + '">';
         if (VIDEO_SLIDES[i]) {
-          html += '<video src="' + VIDEO_SLIDES[i] + '" muted playsinline preload="auto" poster="slides/slide-' + n + '.png"></video>';
+          html += '<video src="' + VIDEO_SLIDES[i] + ASSET_V + '" muted playsinline preload="auto" poster="slides/slide-' + n + '.png' + ASSET_V + '"></video>';
         }
         div.innerHTML = html;
       }
