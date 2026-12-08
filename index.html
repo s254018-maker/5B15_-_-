@@ -179,7 +179,11 @@
       color: var(--text);
       display: flex; align-items: center; justify-content: space-between;
       pointer-events: none;
+      opacity: 1;
+      transition: opacity 0.45s ease;
     }
+    /* 靜止數秒後淡出，避免壓住投影片自帶的頁碼與資料來源 */
+    .ui.idle { opacity: 0; }
     .ui .title { font-size: 14px; opacity: 0.9; }
     .ui .page { font-size: 16px; font-variant-numeric: tabular-nums; }
     .btn {
@@ -507,6 +511,7 @@
       curEl.textContent = current;
       prevBtn.disabled = current === 1;
       nextBtn.disabled = current === TOTAL;
+      if (typeof wakeUI === 'function') wakeUI();
 
       /* 封面本身已有標題與班別資訊，避免底部重複 */
       var uiTitle = document.querySelector('.ui .title');
@@ -588,6 +593,20 @@
 
     setTimeout(function () { hint.classList.add('show'); }, 200);
     setTimeout(function () { hint.classList.remove('show'); }, 4200);
+
+    /* 底部資訊列：操作時出現，靜止 2.6 秒後淡出 */
+    var uiBar = document.querySelector('.ui');
+    var uiTimer = null;
+    function wakeUI() {
+      if (!uiBar) return;
+      uiBar.classList.remove('idle');
+      clearTimeout(uiTimer);
+      uiTimer = setTimeout(function () { uiBar.classList.add('idle'); }, 2600);
+    }
+    ['mousemove', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
+      document.addEventListener(ev, wakeUI, { passive: true });
+    });
+    wakeUI();
   </script>
 </body>
 </html>
