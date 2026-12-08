@@ -257,7 +257,7 @@
   <div class="video-tip" id="videoTip">▶ 動畫播放中</div>
   <button class="btn prev" id="prevBtn" aria-label="上一頁">‹</button>
   <button class="btn next" id="nextBtn" aria-label="下一頁">›</button>
-  <div class="ui">
+  <div class="ui idle">
     <div class="title">江西國防歷史及城市發展內地考察 · 5B15 劉裕熙</div>
     <div class="page"><span id="cur">1</span> / <span id="total">13</span></div>
   </div>
@@ -606,7 +606,6 @@
     ['mousemove', 'touchstart', 'keydown', 'click'].forEach(function (ev) {
       document.addEventListener(ev, wakeUI, { passive: true });
     });
-    wakeUI();
   </script>
 </body>
 </html>
